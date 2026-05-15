@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveClass - IA para Reconhecimento de Veículos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Teachable Machine Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #1a1a1a 0%, #333333 100%);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        #webcam-container video {
+            width: 100%;
+            border-radius: 0.75rem;
+            transform: scaleX(-1);
+        }
+    </style>
+</head>
+<body class="bg-[#0f0f0f] text-white font-sans min-h-screen">
+
+    <!-- Header/Navigation -->
+    <nav class="p-6 flex justify-between items-center max-w-7xl mx-auto">
+        <div class="flex items-center space-x-2">
+            <i class="fas fa-car-side text-blue-500 text-2xl"></i>
+            <span class="text-xl font-bold tracking-tighter">DRIVE<span class="text-blue-500">CLASS</span></span>
+        </div>
+        <div class="hidden md:flex space-x-8 text-sm uppercase tracking-widest font-medium text-gray-400">
+            <a href="#" class="hover:text-white transition">Tecnologia</a>
+            <a href="#" class="hover:text-white transition">Modelos</a>
+            <a href="#" class="hover:text-white transition">Sobre</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <main class="max-w-7xl mx-auto px-6 py-12 grid lg:grid-cols-2 gap-12 items-center">
+        <div>
+            <h1 class="text-5xl lg:text-7xl font-extrabold mb-6 leading-tight">
+                Identifique seu <span class="text-blue-500">veículo</span> instantaneamente.
+            </h1>
+            <p class="text-gray-400 text-lg mb-8 max-w-md">
+                Utilizamos Inteligência Artificial de ponta para diferenciar SUVs, Caminhonetes e Sedans através da sua câmera ou fotos.
+            </p>
+            <div class="flex flex-wrap gap-4">
+                <button onclick="scrollToApp()" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-bold transition flex items-center">
+                    Começar Agora <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+        <div class="relative">
+            <div class="absolute -inset-1 bg-blue-500 rounded-2xl blur opacity-20"></div>
+            <img src="https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=1000" alt="Carro esportivo de luxo" class="relative rounded-2xl shadow-2xl grayscale hover:grayscale-0 transition duration-500">
+        </div>
+    </main>
+
+    <!-- App Section -->
+    <section id="app-section" class="max-w-4xl mx-auto px-6 py-24">
+        <div class="glass-card rounded-3xl p-8 lg:p-12">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-bold mb-2">Classificador de Veículos</h2>
+                <p class="text-gray-400">Escolha um método para iniciar a análise</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 mb-10">
+                <!-- Webcam Card -->
+                <button onclick="startWebcam()" class="flex flex-col items-center p-6 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition group">
+                    <i class="fas fa-video text-3xl mb-4 text-blue-500 group-hover:scale-110 transition"></i>
+                    <span class="font-bold">Usar Webcam</span>
+                    <span class="text-xs text-gray-500 mt-2">Análise em tempo real</span>
+                </button>
+
+                <!-- File Upload Card -->
+                <label class="flex flex-col items-center p-6 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition cursor-pointer group">
+                    <i class="fas fa-file-upload text-3xl mb-4 text-emerald-500 group-hover:scale-110 transition"></i>
+                    <span class="font-bold">Enviar Foto</span>
+                    <span class="text-xs text-gray-500 mt-2">JPG ou PNG</span>
+                    <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+                </label>
+            </div>
+
+            <!-- Visualization Area -->
+            <div id="display-area" class="hidden mb-8">
+                <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center">
+                    <div id="webcam-container" class="w-full h-full"></div>
+                    <img id="image-preview" class="hidden w-full h-full object-contain" />
+                    
+                    <!-- Prediction Overlay -->
+                    <div id="loading-overlay" class="absolute inset-0 bg-black/80 flex items-center justify-center hidden">
+                        <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+                    </div>
+                </div>
+
+                <!-- Results -->
+                <div id="label-container" class="mt-8 space-y-4">
+                    <!-- Progress bars will be injected here -->
+                </div>
+                
+                <button onclick="resetApp()" class="mt-6 text-gray-500 hover:text-white text-sm flex items-center mx-auto">
+                    <i class="fas fa-undo mr-2"></i> Resetar e tentar outro
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 py-12 text-center text-gray-500 text-sm">
+        <p>&copy; 2024 DriveClass AI. Powered by Teachable Machine.</p>
+    </footer>
+
+    <script>
+        const URL = "https://teachablemachine.withgoogle.com/models/Urk2VTlhK/";
+        let model, webcam, labelContainer, maxPredictions;
+        let isWebcamMode = false;
+
+        // Initialize the model
+        async function initModel() {
+            if (!model) {
+                document.getElementById('loading-overlay').classList.remove('hidden');
+                model = await tmImage.load(URL + "model.json", URL + "metadata.json");
+                maxPredictions = model.getTotalClasses();
+                document.getElementById('loading-overlay').classList.add('hidden');
+            }
+        }
+
+        function scrollToApp() {
+            document.getElementById('app-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function resetApp() {
+            if (webcam) {
+                webcam.stop();
+            }
+            isWebcamMode = false;
+            document.getElementById('display-area').classList.add('hidden');
+            document.getElementById('webcam-container').innerHTML = '';
+            document.getElementById('image-preview').classList.add('hidden');
+            document.getElementById('label-container').innerHTML = '';
+        }
+
+        // --- WEBCAM LOGIC ---
+        async function startWebcam() {
+            resetApp();
+            isWebcamMode = true;
+            document.getElementById('display-area').classList.remove('hidden');
+            await initModel();
+
+            const flip = true; 
+            webcam = new tmImage.Webcam(400, 400, flip); 
+            await webcam.setup(); 
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
+            setupLabelContainer();
+        }
+
+        async function loop() {
+            if (!isWebcamMode) return;
+            webcam.update();
+            await predict(webcam.canvas);
+            window.requestAnimationFrame(loop);
+        }
+
+        // --- FILE UPLOAD LOGIC ---
+        async function handleFileUpload(event) {
+            resetApp();
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('display-area').classList.remove('hidden');
+            document.getElementById('image-preview').classList.remove('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const img = document.getElementById('image-preview');
+                img.src = e.target.result;
+                
+                await initModel();
+                setupLabelContainer();
+                
+                // Wait for image to load to predict
+                img.onload = async () => {
+                    await predict(img);
+                };
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- PREDICTION ENGINE ---
+        function setupLabelContainer() {
+            labelContainer = document.getElementById("label-container");
+            labelContainer.innerHTML = '';
+            for (let i = 0; i < maxPredictions; i++) {
+                const div = document.createElement("div");
+                div.className = "prediction-bar-wrapper";
+                div.innerHTML = `
+                    <div class="flex justify-between mb-1 text-sm">
+                        <span class="class-name font-bold uppercase tracking-wider">---</span>
+                        <span class="class-perc text-blue-400">0%</span>
+                    </div>
+                    <div class="w-full bg-white/10 rounded-full h-2">
+                        <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                `;
+                labelContainer.appendChild(div);
+            }
+        }
+
+        async function predict(imageElement) {
+            const prediction = await model.predict(imageElement);
+            for (let i = 0; i < maxPredictions; i++) {
+                const classTitle = prediction[i].className;
+                const probability = (prediction[i].probability * 100).toFixed(0);
+                
+                const wrapper = labelContainer.childNodes[i];
+                wrapper.querySelector('.class-name').innerText = classTitle;
+                wrapper.querySelector('.class-perc').innerText = probability + "%";
+                wrapper.querySelector('.bg-blue-600').style.width = probability + "%";
+            }
+        }
+    </script>
+</body>
+</html>
